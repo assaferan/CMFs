@@ -1804,34 +1804,6 @@ procedure FormatHeckeCCData (infile, outfile: Coeffs:=0, Precision:=20, DegreeBo
                 assert #a ge coeffs;
                 assert d eq Degree(K);
                 xi := CharacterFromValues(N,r[17][i][1],[K|z:z in r[17][i][2]]);
-                if Eisenstein then
-                    xi1 := DirichletCharacter(r[22][1][1]);// CharacterFromValues(N,r[22][1][i][1],[K|z:z in r[22][1][i][2]]);
-                    xi2 := DirichletCharacter(r[22][1][2]);// CharacterFromValues(N,r[22][2][i][1],[K|z:z in r[22][2][i][2]]);
-                   
-                    K := Compositum(K, Codomain(xi1));
-                    K := Compositum(K, Codomain(xi2));
-                    assert IsSubfield(Codomain(xi1),K) and IsSubfield(Codomain(xi2),K);
-
-                    embed1, root1 := HasRoot(DefiningPolynomial(Codomain(xi1)), K);
-                    embed2, root2 := HasRoot(DefiningPolynomial(Codomain(xi2)), K);
-                    // Problem - these do not always embed !!!??
-                    // need to fix this...
-                    // maybe we should just use the character field and not the number field?
-                    // or maybe we should use the character field and then embed the number field?
-                    assert embed1 and embed2;
-                    if Type(Codomain(xi1)) eq FldRat then
-                        emb1 := hom<Codomain(xi1)->K|>;
-                    else
-                        emb1 := hom<Codomain(xi1)->K|root1>;
-                    end if;
-                    if Type(Codomain(xi2)) eq FldRat then
-                        emb2 := hom<Codomain(xi2)->K|>;
-                    else
-                        emb2 := hom<Codomain(xi2)->K|root2>;
-                    end if;
-                    xi1 := CharacterFromValues(Modulus(xi1), [Integers() |u : u in UnitGenerators(xi1)], [K | emb1(v) : v in ValuesOnUnitGenerators(xi1)]);
-                    xi2 := CharacterFromValues(Modulus(xi2), [Integers() |u : u in UnitGenerators(xi2)], [K | emb2(v) : v in ValuesOnUnitGenerators(xi2)]);
-                end if;
                 // use more precision here, we need to be sure to separate conjugates
                 E := d gt 1 select LabelEmbeddings(a,ConreyConjugates(chi,xi:ConreyIndexList:=L):Precision:=Max(prec,100)) else [[L[1],1]];
                 root := d gt 1 select Conjugates(Parent(a[1]).1:Precision:=prec) else [CC!0];
@@ -1840,10 +1812,6 @@ procedure FormatHeckeCCData (infile, outfile: Coeffs:=0, Precision:=20, DegreeBo
                 else
                     A := [Conjugates(a[n]:Precision:=prec) : n in [1..coeffs]];
                     C := [Conjugates(xi(p):Precision:=prec) : p in P];
-                    if Eisenstein then
-                        C1 := [Conjugates(xi1(p):Precision:=prec) : p in P];
-                        C2 := [Conjugates(xi2(p):Precision:=prec) : p in P];
-                    end if;
                 end if;
                 Edual := E;
                 if r[18][i] ne 1 then
@@ -1864,14 +1832,6 @@ procedure FormatHeckeCCData (infile, outfile: Coeffs:=0, Precision:=20, DegreeBo
                 assert #r[19][i-off2][1] ge #P;
                 cchi := [ComplexConreyCharacter(N,j,CC):j in L];
                 cchi := &cat[[cchi[j]:i in [1..rd]]:j in [1..cd]];
-                if Eisenstein then
-                    L1 := ConreyTable[r[22][1]][1];
-                    L2 := ConreyTable[r[22][2]][2];
-                    cchi1 := [ComplexConreyCharacter(N,j,CC):j in L1];
-                    cchi2 := [ComplexConreyCharacter(N,j,CC):j in L2];
-                    cchi1 := &cat[[cchi1[j]:i in [1..rd]]:j in [1..cd]];
-                    cchi2 := &cat[[cchi2[j]:i in [1..rd]]:j in [1..cd]];
-                end if;
                 A := [[CC|a : a in anlist_from_aplist(N,k,cchi[m],[CC!r[19][i-off2][m][j]:j in [1..#P]],coeffs:FactorTable:=Q)] : m in [1..d]];
                 if o eq 1 then 
                     // For backward compatibility, when chi is trivial we do not assume the embeddings are sorted and sort them if necessary
@@ -1882,10 +1842,6 @@ procedure FormatHeckeCCData (infile, outfile: Coeffs:=0, Precision:=20, DegreeBo
                 else
                     A := [[CC|A[m][n]:m in [1..d]] : n in [1..coeffs]];                 // transpose to match NF conjugates (as above)
                     C := [[cchi[m](p):m in [1..d]]: p in P];
-                    if Eisenstein then
-                        C1 := [[cchi1[m](p):m in [1..d]]: p in P];
-                        C2 := [[cchi2[m](p):m in [1..d]]: p in P];
-                    end if;
                 end if;
                 Edual := E;
                 if r[18][i] ne 1 then

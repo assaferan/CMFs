@@ -41,7 +41,8 @@ Notes:
 ## Validation already done (B=100, local)
 
 - Regenerated `a0_num` is now nonzero **and consistent** with `trace_a0_num`
-  (e.g. `7.3.E.d.a`: `a0_num={-1,1}`, `Tr = -1 = trace_a0_num`); `qexp_display` shows the constant term.
+  (e.g. `7.3.E.d.a`: `a0_num={-1,1}`, `Tr = -1 = trace_a0_num`; the exact vector depends on which
+  root of the Hecke field polynomial the run picks as generator, see below); `qexp_display` shows the constant term.
 - Parallel (`NJOBS=4`) vs serial output: **all tables byte-identical** (infile identical modulo the per-space timing field).
 
 ## Loading the results
@@ -62,4 +63,44 @@ The output `Nk2_mf_*_<B>.m.txt` files are colon-separated with a 2-line header
 
 After loading, spot-check on a previously-broken form:
 `.../ModularForm/GL2/Q/holomorphic/7/3/E/d/a/` should show a nonzero constant term,
-and `mf_hecke_nf_eis.a0_num` for `7.3.E.d.a` should be `[-1,1]` (not `[0,0]`).
+and `mf_hecke_nf_eis.a0_num` for `7.3.E.d.a` should be nonzero (not `[0,0]`).  It is `[0,-1]`
+(`-nu`, with `a_2 = -3+4nu`) in the B=4000 data and `[-1,1]` (with `a_2 = 1-4nu`) in some smaller
+runs: the two runs chose conjugate generators of `Q(zeta_6)`, related by `nu -> 1-nu`.
+
+## Regenerating only `mf_hecke_cc` (e.g. after a change to `FormatHeckeCCData`)
+
+`FormatHeckeCCData` depends only on the decomposition `../data/Nk2_<B>.m.txt` and the
+conrey-labels file, so a change to it does not need a new `DecomposeSpace` run.
+`run_hecke_cc.m` runs just this step, split by level (`N mod Jobs`):
+
+```sh
+cd CMFs/eisenstein/magma
+# compile the package once, in a single process: parallel workers otherwise race to
+# rewrite the .sig files ("Could not remove the invalid signature file")
+printf 'AttachSpec("../../magma/mf.spec");\nload "data_to_tables.m";\nexit;\n' > /tmp/compile.m && magma -b /tmp/compile.m
+for i in $(seq 0 31); do nice -n 19 magma -b B:=4000 Jobs:=32 JobId:=$i run_hecke_cc.m > logs/hecke_cc_$i.log 2>&1 & done; wait
+for i in $(seq 0 31); do cat ../data/Nk2_mf_hecke_cc_4000.m.txt_$i; done > ../data/Nk2_mf_hecke_cc_4000.m.txt
+```
+
+Check that every log ends with `Wrote ... records` and that the counts add up (187911 for
+B=4000).  Levels `N = 2 mod 4` contain no new Eisenstein forms except `2.2.E.a`, so those
+jobs finish at once.  On hensel (128 cores) this took 11 minutes, against 5.4 hours in one process.
+
+## Conventions in `mf_hecke_cc` (since CMFs `7507148`)
+
+For `E_{psi,phi}` with `a_p = psi(p) + phi(p) p^(k-1)`:
+
+- `an_normalized` is `a_n / n^((k-1)/2)`, as for cusp forms;
+- `angles` has one entry per prime, null at bad primes: `theta_p = Arg(alpha_p)/(2 pi)` in
+  `(-1/2, 1/2]`, where `alpha_p = phi(p) p^((k-1)/2)` is the larger root of
+  `X^2 - a_p/p^((k-1)/2) X + chi(p)` (the other root is `beta_p = psi(p) p^(-(k-1)/2)`).
+  These Satake parameters are not on the unit circle.
+
+## Loading into the LMFDB
+
+The `mf_*_eis` tables hold cusp forms as well as Eisenstein series, so do **not** `reload` them
+from these files: that would delete the cusp forms.  Replace the Eisenstein rows by label
+instead, e.g. `db.mf_hecke_cc_eis.update_from_file(file, sep=":")` (not in place, so it can be
+undone with `reload_revert()`), and append the charpolys with
+`db.mf_hecke_charpolys.copy_from(file, sep=":")` (the Eisenstein `hecke_orbit_code`s do not
+occur among the cusp forms).  The writable database (`editor` on grace) is reachable from legendre.

@@ -1687,6 +1687,22 @@ function SatakeAngle(ap,chip,p,k,pi:nmax:=0)
     return thetas[1] le thetas[2] select thetas[1] else thetas[2];
 end function;
 
+// Satake angle of an Eisenstein series E_{psi,phi}, where a_p = psi(p) + phi(p) p^(k-1).
+// The Satake parameters are the roots of X^2 - ap/p^((k-1)/2) X + chi(p), as for cusp forms:
+// alpha_p = phi(p) p^((k-1)/2) and beta_p = psi(p) p^(-(k-1)/2), which are not on the unit circle for k > 1.
+// We return theta_p = Arg(alpha_p)/(2*pi) in (-0.5,0.5] for the root alpha_p of larger absolute value;
+// in weight 1 both roots lie on the unit circle and we take the smaller angle, as SatakeAngle does.
+function EisensteinSatakeAngle(ap,chip,p,k,pi:nmax:=0)
+    if k eq 1 then return SatakeAngle(ap,chip,p,k,pi:nmax:=nmax); end if;
+    b := ap/Sqrt(p^(k-1));
+    d := Sqrt(b^2 - 4*chip);
+    r1 := (b + d)/2;  r2 := (b - d)/2;
+    alpha := Abs(r1) ge Abs(r2) select r1 else r2;
+    theta := Real(Arg(alpha))/(2*pi);
+    assert theta ge -0.5 and theta le 0.5;
+    return theta eq -0.5 select Parent(theta)!0.5 else theta;
+end function;
+
 /*
 sage: from lmfdb import db
 sage: for k in sorted(db.mf_hecke_cc.col_type.keys()):
@@ -1764,12 +1780,8 @@ procedure FormatHeckeCCData (infile, outfile: Coeffs:=0, Precision:=20, DegreeBo
         if Coeffs eq 0 then if N le 1000 then coeffs := 1000; else if N le 4000 then coeffs := 2000; else coeffs:= 3000; end if; end if; end if;
         P := PrimesInInterval(1,coeffs);
         if not ap_only then 
-            if not Eisenstein then
-                Z := [(CC!n)^((k-1)/2):n in [1..coeffs]]; 
-            else
-                // in the Eisenstein case, the a_n are of size n^{k-1} so we need to divide by n^{k-1} to get the correct normalization
-                Z := [(CC!n)^(k-1):n in [1..coeffs]];
-            end if;
+            // analytic normalization a_n/n^((k-1)/2), for Eisenstein series as well as cusp forms
+            Z := [(CC!n)^((k-1)/2):n in [1..coeffs]];
         end if;   // precompute normalization factors here
         for i := 1 to #dims do
             if DegreeBound gt 0 and dims[i] gt DegreeBound then
@@ -1919,12 +1931,7 @@ procedure FormatHeckeCCData (infile, outfile: Coeffs:=0, Precision:=20, DegreeBo
                     // normalize an here
                     rec["an_normalized"] := curly(sprint([[sprintreal(Real(A[n][m]/Z[n]),Precision),sprintreal(Imaginary(A[n][m]/Z[n]),Precision)] : n in [1..coeffs]]));
                     if Eisenstein then
-                        function my_angle(z, CC)
-                            // assuming z lies on the unit circle, return the angle theta in [0,2 pi] such that z = exp(i theta)
-                            if z eq -1 then return Real(Pi(CC)); end if; // return 0.5; end if; 
-                            return Im(Log(z)); //Log(z)/(2*Pi(CC)*CC.1); 
-                        end function;
-                        rec["angles"] := curly(sprint([(GCD(N,p) eq 1 select sprintreal(my_angle(C1[j][m],CC),Precision) cat "," cat sprintreal(my_angle(C2[j][m],CC),Precision) else "null") where p:=P[j] : j in [1..#P]]));
+                        rec["angles"] := curly(sprint([(GCD(N,p) eq 1 select sprintreal(EisensteinSatakeAngle(A[p][m],C[j][m],p,k,pi:nmax:=nmax),Precision) else "null") where p:=P[j] : j in [1..#P]]));
                     else
                         rec["angles"] := curly(sprint([(GCD(N,p) eq 1 select sprintreal(SatakeAngle(A[p][m],C[j][m],p,k,pi:nmax:=nmax),Precision) else "null") where p:=P[j] : j in [1..#P]]));
                     end if;

@@ -795,6 +795,25 @@ hecke_charpolys_columns := [
 ];
 
 // These are finite groups, so we map to the image of the character pair inside mu_m x mu_n as an abstract group
+// Analytic rank of the Eisenstein newform E_{psi,phi} of weight k >= 2, with
+// a_n = sum_{m|n} psi(n/m) phi(m) m^(k-1) and psi, phi primitive.
+// Its L-function is L(s,psi) L(s-k+1,phi), times (1 - N^(1-s)) for
+// E_2(z) - N E_2(Nz) at prime level N (psi = phi = 1, k = 2).  At the centre s = k/2:
+// - L(k/2,psi) is finite and nonzero, except for the pole of zeta(s) at s = 1 (k = 2, psi = 1);
+// - L(1-k/2,phi) is zero, to order 1, exactly at a trivial zero of L(s,phi), at
+//   s = 0,-2,-4,... for phi even and nontrivial, s = -2,-4,... for phi = 1,
+//   and s = -1,-3,... for phi odd; for odd k the point 1-k/2 is not an integer.
+// So the rank is determined by k and the parity and triviality of psi and phi.
+function EisensteinAnalyticRank(k, psi, phi)
+    assert k ge 2;
+    if IsOdd(k) then return 0; end if;
+    m := k div 2 - 1;      // L(s-k+1,phi) at s = k/2 is L(-m,phi)
+    zero := IsEven(phi) select (IsEven(m) and not (IsTrivial(phi) and m eq 0)) else IsOdd(m);
+    pole := k eq 2 and IsTrivial(psi);
+    euler := pole and IsTrivial(phi);
+    return (zero select 1 else 0) - (pole select 1 else 0) + (euler select 1 else 0);
+end function;
+
 function SatoTateGroupEisenstein(chi, psi)
     N := LCM(Modulus(chi), Modulus(psi));
     D := FullDirichletGroup(N);
@@ -1034,10 +1053,8 @@ procedure FormatNewformData (infile, outfile_prefix, outfile_suffix: Detail:=0, 
                 rec["analytic_rank"] := RankTable[label][1];
                 rec["analytic_rank_proved"] := RankTable[label][2];
             elif Eisenstein then
-                rec["analytic_rank"] := 0;
-                // !! TODO : Not clear that this is always true (Chowla's conjecture). 
-                // Can check if this is proven for the Dirichlet characters
-                // I think this is true for all the data we have generated.
+                assert #r ge 22;
+                rec["analytic_rank"] := EisensteinAnalyticRank(k, DirichletCharacter(r[22][n][1]), DirichletCharacter(r[22][n][2]));
                 rec["analytic_rank_proved"] := 1;
             else
                 printf "Warning: no record for newform %o found in RankTable\n", label;
